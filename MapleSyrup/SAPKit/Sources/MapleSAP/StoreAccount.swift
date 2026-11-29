@@ -85,7 +85,12 @@ public enum AuthenticationEndpoint {
         // HTTP path instead; exact literals also reject encoded path aliases.
         let rawPath = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath
         let native = host == "auth.itunes.apple.com" && rawPath.map { nativePaths.contains($0) } == true
-        let finance = (host == "buy.itunes.apple.com" || host.hasSuffix("-buy.itunes.apple.com")) &&
+        let podSuffix = "-buy.itunes.apple.com"
+        let numericPod = host.hasPrefix("p") && host.hasSuffix(podSuffix) && {
+            let digits = host.dropFirst().dropLast(podSuffix.count)
+            return !digits.isEmpty && digits.allSatisfy { $0.isASCII && $0.isNumber }
+        }()
+        let finance = (host == "buy.itunes.apple.com" || numericPod) &&
             (rawPath == path || rawPath == path + "/")
         guard native || finance
         else { throw AuthenticationError.invalidRedirect }

@@ -81,7 +81,7 @@ extension AppData {
                 authenticationError = authenticationMessage(error)
                 applicationStatus = "Sign-in failed."
                 #if DEBUG
-                recordDebugEvent("Sign-in failed; error-code=\((error as NSError).code)")
+                recordDebugEvent("Sign-in failed; category=\(ResponseDiagnostic.category(error))")
                 #endif
             }
             if let preparation {

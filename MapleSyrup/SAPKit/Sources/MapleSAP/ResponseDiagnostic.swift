@@ -22,6 +22,38 @@ public enum ResponseDiagnostic {
         return "scope=\(scope); attempt=\(attempt); HTTP=\(status); body=\(format); apple-failure=\(failure)"
     }
     public static func category(_ error: Error) -> String {
+        if let error = error as? AuthenticationError {
+            switch error {
+            case .http(let status): return "authentication-http-\(status)"
+            case .invalidResponse(let status): return "authentication-invalid-response-\(status)"
+            case .network(let code): return "authentication-network-\(code)"
+            case .redirectUnavailable(let status): return "authentication-missing-redirect-\(status)"
+            case .invalidRedirect: return "authentication-unsafe-redirect"
+            case .tooManyRedirects: return "authentication-redirect-limit"
+            case .invalidCode: return "authentication-invalid-code"
+            case .invalidCredentials: return "authentication-credentials-rejected"
+            case .twoFactorRequired: return "authentication-2fa-required"
+            case .verificationRejected: return "authentication-2fa-rejected"
+            case .accountDisabled: return "authentication-account-disabled"
+            case .apple: return "authentication-apple-account-action-or-error"
+            case .rateLimited: return "authentication-rate-limited"
+            case .retryLater: return "authentication-retry-budget-exceeded"
+            case .invalidSession: return "authentication-invalid-session"
+            }
+        }
+        if let error = error as? SAPError {
+            switch error {
+            case .http(let status): return "sap-http-\(status)"
+            case .nativeRuntime(let stage): return "SAP-native-stage-\(stage)"
+            case .invalidBag: return "sap-invalid-bag"
+            case .invalidEndpoint: return "sap-invalid-endpoint"
+            case .emptySignature: return "sap-empty-signature"
+            case .invalidCertificate: return "sap-invalid-certificate"
+            case .invalidExchange: return "sap-invalid-exchange"
+            case .runtimeUnavailable: return "sap-runtime-unavailable"
+            default: return "sap-error-\((error as NSError).code)"
+            }
+        }
         if let error = error as? StoreError {
             switch error {
             case .sessionExpired: return "Apple-sign-in-required"
@@ -36,7 +68,6 @@ public enum ResponseDiagnostic {
             default: return "Store-protocol"
             }
         }
-        if let error = error as? SAPError, case .nativeRuntime(let stage) = error { return "SAP-native-stage-\(stage)" }
         if error is CancellationError { return "cancelled" }
         return "operation-\((error as NSError).code)"
     }

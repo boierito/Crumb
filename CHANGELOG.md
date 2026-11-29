@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.4 — experimental build 23061
+
+- Handle account-action dialogs without following untrusted URLs.
+- Stop on explicit HTTP access denial; distinguish empty responses and unavailable login service.
+- Tighten authentication host validation and use structured, redacted error categories.
+
 ## 2.0.4 — experimental build 23060
 
 - Debug-only controlled transport comparison, keeping the stable baseline as default.

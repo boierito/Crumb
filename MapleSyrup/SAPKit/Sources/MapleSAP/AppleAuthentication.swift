@@ -22,7 +22,11 @@ public enum AuthenticationError: Error, LocalizedError, Equatable {
         case .accountDisabled: return "Apple reports that this account is disabled or locked."
         case .apple(let failure, let message): return message.isEmpty ? "Apple rejected sign-in (code \(failure))." : message
         case .invalidResponse(let status): return "Apple returned no usable login response (HTTP \(status)). Try again later or from another network."
-        case .http(let status): return "Apple did not return a usable sign-in response (HTTP \(status)). Check your network and try again later."
+        case .http(let status):
+            if status == 403 { return "Apple refused the sign-in request (HTTP 403). No session was established. Check sign-in in the system App Store before retrying." }
+            if status == 404 { return "The Store sign-in service returned HTTP 404. No session was established. Try again later." }
+            if status == 204 { return "The Store sign-in service returned an empty response (HTTP 204). No session was established." }
+            return "Apple did not return a usable sign-in response (HTTP \(status)). Check your network and try again later."
         case .rateLimited: return "Apple rate limited sign-in. Wait before trying again."
         case .retryLater: return "Apple requested a wait longer than 30 seconds. Try again later."
         case .network(let code): return "Authentication network request failed (code \(code)). Check your connection."
@@ -128,6 +132,15 @@ public struct AppleAuthentication {
                 throw AuthenticationError.verificationRejected
             }
             if message == "Your account is disabled." { throw AuthenticationError.accountDisabled }
+            // An account-action dialog is not a successful login, even if no
+            // failureType was supplied. Never follow a server-provided URL with
+            // credentials; direct the user to Apple's own account interface.
+            if let dialog = result["dialog"] as? [String: Any],
+               let action = dialog["okButtonAction"] as? [String: Any],
+               !string(action["url"]).isEmpty {
+                throw AuthenticationError.apple(failure: safe(failure, secrets: [password, code, email]),
+                    message: "Apple requires an account action before sign-in can continue. Open the system App Store or account.apple.com, complete the requested action, and try again.")
+            }
             if !failure.isEmpty {
                 if failure == "-5000", message.isEmpty { throw AuthenticationError.invalidCredentials }
                 if failure == "5020" {
@@ -283,7 +296,7 @@ public struct AppleAuthentication {
                         continue
                     }
                 }
-                let populated = result.map { !string($0["failureType"]).isEmpty || !string($0["customerMessage"]).isEmpty || !string($0["passwordToken"]).isEmpty } ?? false
+                let populated = result.map { !string($0["failureType"]).isEmpty || !string($0["customerMessage"]).isEmpty || !string($0["passwordToken"]).isEmpty || $0["dialog"] is [String: Any] } ?? false
                 let status = response.statusCode
                 // An allowed redirect status without a usable Location is not an
                 // unsafe destination. Retry the current validated endpoint only;
@@ -294,7 +307,10 @@ public struct AppleAuthentication {
                 if populated || (!missingLocation && (300..<400).contains(status)) || (status == 200 && result != nil) { return (data, response) }
                 let failure: AuthenticationError = missingLocation ? .redirectUnavailable(status)
                     : (status == 429 ? .rateLimited : .http(status))
-                guard missingLocation || [200, 204, 403, 404, 429].contains(status) || status / 100 == 5 else { throw AuthenticationError.invalidResponse(status) }
+                // An explicit HTTP denial is not a challenge or a successful
+                // sign-in. Stop rather than replaying credentials against it.
+                if status == 403 { throw failure }
+                guard missingLocation || [200, 204, 404, 429].contains(status) || status / 100 == 5 else { throw AuthenticationError.invalidResponse(status) }
                 guard attempt < recoveryAttempts else { throw failure }
                 let delay = try retryDelay(response.value(forHTTPHeaderField: "Retry-After"), attempt: attempt)
                 try recovery.reserveRetry(delay: delay, now: now(), failure: failure)
