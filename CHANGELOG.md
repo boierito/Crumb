@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.4 — build 23059
+
+- Normalize validated authentication redirects and accept both Store Bag envelope formats.
+- Bound authentication retry duration and add non-sensitive response metadata to Debug.
+
 ## 2.0.4 — build 23058
 
 - Improve authentication error handling and transient network recovery.

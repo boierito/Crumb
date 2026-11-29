@@ -43,9 +43,9 @@ public struct SAPConfiguration: Equatable {
     public let version: UInt32
 
     public static func parse(bag data: Data) throws -> SAPConfiguration {
-        guard let root = try ApplePlist.dictionary(data),
-              let bag = root["urlBag"] as? [String: Any],
-              let authentication = bag["authenticateAccount"] as? String,
+        guard let root = try ApplePlist.dictionary(data) else { throw SAPError.invalidBag }
+        let bag = root["urlBag"] as? [String: Any] ?? root
+        guard let authentication = bag["authenticateAccount"] as? String,
               let setup = bag["sign-sap-setup"] as? String,
               let certificate = bag["sign-sap-setup-cert"] as? String,
               let rawVersion = bag["sign-sap-version"] else { throw SAPError.invalidBag }

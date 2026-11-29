@@ -22,7 +22,7 @@ public enum AuthenticationError: Error, LocalizedError, Equatable {
         case .accountDisabled: return "Apple reports that this account is disabled or locked."
         case .apple(let failure, let message): return message.isEmpty ? "Apple rejected sign-in (code \(failure))." : message
         case .invalidResponse(let status): return "Apple returned no usable login response (HTTP \(status)). Try again later or from another network."
-        case .http(let status): return "Apple authentication failed after bounded retries (HTTP \(status))."
+        case .http(let status): return "Apple did not return a usable sign-in response (HTTP \(status)). Check your network and try again later."
         case .rateLimited: return "Apple rate limited sign-in. Wait before trying again."
         case .retryLater: return "Apple requested a wait longer than 30 seconds. Try again later."
         case .network(let code): return "Authentication network request failed (code \(code)). Check your connection."
@@ -86,8 +86,8 @@ public struct AppleAuthentication {
                     try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000))
                 }) {
         self.transport = transport; self.signer = signer; self.persistence = persistence; self.proof = proof; self.sleep = sleep; self.diagnostic = diagnostic; self.now = now
-        recoveryAttempts = automaticRecovery ? 12 : 3
-        recoveryWindow = automaticRecovery ? 120 : nil
+        recoveryAttempts = 3
+        recoveryWindow = automaticRecovery ? 30 : nil
     }
 
     public func login(email: String, password: String, code: String = "", identity: MachineIdentity,
@@ -239,7 +239,12 @@ public struct AppleAuthentication {
             do {
                 await diagnostic(await transport.cookieDiagnostic(for: endpoint))
                 let (data, response) = try await transport.send(request)
-                await diagnostic(ResponseDiagnostic.response(data, status: response.statusCode, scope: "authentication", attempt: attempt, secrets: secrets))
+                let route = endpoint.host?.lowercased() == "auth.itunes.apple.com" ? "native" : "finance"
+                let redirectPresent = !(response.value(forHTTPHeaderField: "Location")?
+                    .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+                let proofActionPresent = response.value(forHTTPHeaderField: "X-Apple-AMD-Action") != nil
+                await diagnostic(ResponseDiagnostic.response(data, status: response.statusCode, scope: "authentication", attempt: attempt, secrets: secrets)
+                    + "; route=\(route); bytes=\(data.count); redirect-location=\(redirectPresent); device-action-present=\(proofActionPresent)")
                 guard data.count <= SAPProtocol.maximumBodySize else { throw SAPError.oversizedResponse }
                 let result = try? ApplePlist.dictionary(data)
                 // Apple Store SP/RP requests must be processed before interpreting
