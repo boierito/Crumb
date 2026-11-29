@@ -120,13 +120,16 @@ public struct AppleAuthentication {
             guard let result = try? ApplePlist.dictionary(data) else { throw AuthenticationError.invalidResponse(response.statusCode) }
             let failure = string(result["failureType"])
             let message = string(result["customerMessage"])
-            if failure.isEmpty, message == "MZFinance.BadLogin.Configurator_message" {
+            if message == "MZFinance.BadLogin.Configurator_message" {
                 if code.isEmpty { await progress(.twoFactor); return .twoFactorRequired(await transport.cookies()) }
                 throw AuthenticationError.verificationRejected
             }
             if message == "Your account is disabled." { throw AuthenticationError.accountDisabled }
             if !failure.isEmpty {
                 if failure == "-5000", message.isEmpty { throw AuthenticationError.invalidCredentials }
+                if failure == "5020" {
+                    throw AuthenticationError.apple(failure: "5020", message: "Apple could not complete sign-in (5020). Check your account in the system App Store and try again.")
+                }
                 throw AuthenticationError.apple(failure: safe(failure, secrets: [password, code, email]),
                     message: safe(message, secrets: [password, code, email, string(result["passwordToken"])]))
             }
@@ -288,7 +291,7 @@ public struct AppleAuthentication {
                 try await sleep(delay)
             } catch let error as URLError {
                 if error.code == .cancelled || Task.isCancelled { throw CancellationError() }
-                guard [.timedOut, .networkConnectionLost, .cannotConnectToHost].contains(error.code), attempt < recoveryAttempts else {
+                guard [.timedOut, .networkConnectionLost, .cannotConnectToHost, .dnsLookupFailed].contains(error.code), attempt < recoveryAttempts else {
                     throw AuthenticationError.network(error.code.rawValue)
                 }
                 await progress(.retrying)

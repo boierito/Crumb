@@ -52,6 +52,12 @@ struct SettingsView: View {
                 
                 Section { NavigationLink("Decrypter") { DeviceSetupView() } }
 
+                #if DEBUG
+                Section(header: HeaderLabel(text: "Diagnostics", icon: "ant")) {
+                    NavigationLink("Debug console") { CrumbDebugConsole() }
+                }
+                #endif
+
                 Section(header: HeaderLabel(text: "Language".localized, icon: "globe"), footer:
                     Button(action: {
                         openURL(URL(string: "https://poeditor.com/join/project/Ofr2qvyudt")!)
@@ -107,3 +113,25 @@ private struct CommunityButtonStyle: ButtonStyle {
             .contentShape(RoundedRectangle(cornerRadius: 14))
     }
 }
+
+#if DEBUG
+private struct CrumbDebugConsole: View {
+    @EnvironmentObject private var appData: AppData
+    private var report: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        return (["Crumb \(version) (\(build)) — Debug", "OS: \(ProcessInfo.processInfo.operatingSystemVersionString)"] + appData.debugEvents).joined(separator: "\n")
+    }
+    var body: some View {
+        List {
+            Section("Session diagnostics") {
+                Text(report).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                ShareLink(item: report) { Label("Share diagnostics", systemImage: "square.and.arrow.up") }
+                Button("Clear diagnostics", role: .destructive) { appData.debugEvents.removeAll() }
+            }
+            Section { Text("Only local, bounded event codes and stages are recorded. No passwords, verification codes, tokens, cookies or account identifiers are included.") }
+        }
+        .navigationTitle("Debug console")
+    }
+}
+#endif

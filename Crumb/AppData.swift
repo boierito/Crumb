@@ -91,6 +91,13 @@ final class AppData: ObservableObject {
     @Published var isAuthenticated: Bool = false
     @Published var isAuthenticating: Bool = false
     @Published var authenticationError: String = ""
+    #if DEBUG
+    @Published var debugEvents: [String] = []
+    func recordDebugEvent(_ event: String) {
+        debugEvents.append("\(ISO8601DateFormatter().string(from: Date())) \(event)")
+        if debugEvents.count > 120 { debugEvents.removeFirst(debugEvents.count - 120) }
+    }
+    #endif
     @Published var isCodeResendCoolingDown = false
     var codeResendCooldownTask: Task<Void, Never>?
     var authenticationTask: Task<Void, Never>?

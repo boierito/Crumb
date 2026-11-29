@@ -154,7 +154,7 @@ public enum StoreParsing {
         let code = (root["failureType"] as? String) ?? (root["failureType"] as? NSNumber)?.stringValue ?? ""
         let message = root["customerMessage"] as? String ?? ""
         if ["2034", "2042", "1008"].contains(code) || message.lowercased().contains("password has changed") || message == "MZFinance.BadLogin.Configurator_message" { throw StoreError.sessionExpired }
-        if purchaseRequiresTerms(root) { throw StoreError.purchaseTermsRequired }
+        if code == "3038" || purchaseRequiresTerms(root) { throw StoreError.purchaseTermsRequired }
         if code == "-128" { throw StoreError.regionMismatch }
         if code == "9610" { throw StoreError.licenseRequired }
         if code == "5002" { return } // already owned; purchase handles separately

@@ -18,6 +18,9 @@ extension AppData {
         if action == .requestNewCode { clearLoginPreparation() }
         isAuthenticating = true
         authenticationError = ""
+        #if DEBUG
+        recordDebugEvent("Sign-in started; action=\(action == .submit ? "submit" : "request-code")")
+        #endif
         authenticationTask = Task {
             defer { isAuthenticating = false; authenticationTask = nil }
             var preparation: PreparedAppleLogin?
@@ -37,7 +40,14 @@ extension AppData {
                 let signer = try await prepared.prepare { self.setAuthenticationStage($0) }
                 try Task.checkCancellation()
                 let authentication = AppleAuthentication(transport: prepared.loginTransport, signer: signer,
-                    persistence: KeychainStoreAccount(), proof: CrumbSAPStoreProof(), automaticRecovery: true)
+                    persistence: KeychainStoreAccount(), proof: CrumbSAPStoreProof(), diagnostic: { event in
+                        #if DEBUG
+                        // Only the fixed response summary is allowed in the shareable report.
+                        if event.hasPrefix("scope=authentication; attempt=") {
+                            await MainActor.run { self.recordDebugEvent(event) }
+                        }
+                        #endif
+                    }, automaticRecovery: true)
                 guard let endpoint = prepared.endpoint else { throw CancellationError() }
                 let outcome = try await authentication.login(email: input.email, password: input.password, code: input.code,
                     identity: prepared.identity, endpoint: endpoint, resolvedEndpoint: { endpoint in
@@ -68,7 +78,7 @@ extension AppData {
                 authenticationError = authenticationMessage(error)
                 applicationStatus = "Sign-in failed."
                 #if DEBUG
-                print("Apple sign-in failed (code \((error as NSError).code)).")
+                recordDebugEvent("Sign-in failed; error-code=\((error as NSError).code)")
                 #endif
             }
             if let preparation {
@@ -183,7 +193,7 @@ extension AppData {
         case .twoFactor: applicationStatus = "Enter your verification code."
         }
         #if DEBUG
-        print("Apple authentication stage: \(stage.rawValue)")
+        recordDebugEvent("Authentication stage: \(stage.rawValue)")
         #endif
     }
     private func applyStoreAccount(_ account: StoreAccount, restored: Bool) {
@@ -195,7 +205,7 @@ extension AppData {
         applicationIcon = "checkmark.circle.fill"
         applicationIconColor = .primary
         #if DEBUG
-        print("Apple authentication: \(restored ? "saved session loaded" : "DSID/token/storefront received and saved in Keychain") [values withheld]")
+        recordDebugEvent(restored ? "Saved session loaded" : "Sign-in completed")
         #endif
     }
 

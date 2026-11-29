@@ -168,7 +168,7 @@ final class DeviceWorkflow: NSObject, ObservableObject {
             errorMessage = "Finish the current app first."; return
         }
         guard let root = AppGroupDecryption.container() else {
-            errorMessage = "Crumb could not access its shared storage. Re-sign Crumb in KSign with an authorized App Group, then try again."
+            errorMessage = "Crumb could not access its shared storage. Verify the app’s signing configuration and required permissions, then try again."
             return
         }
         guard let source = record.fileURL else { errorMessage = "The downloaded IPA is missing."; return }

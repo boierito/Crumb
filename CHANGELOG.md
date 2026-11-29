@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 2.0.4 — build 23058
+
+- Improve authentication error handling and transient network recovery.
+- Add a Debug-only shareable diagnostic console with bounded, redacted events.
+- Keep the production interface free of diagnostic controls.
+- Clarify signing and shared-storage errors.
+
+## Previous maintenance
 
 - Remove the retired pairing and external-helper pipeline.
 - Simplify local signing validation and remove obsolete test infrastructure.

@@ -91,24 +91,33 @@ jobs:
           path: artifacts/
           if-no-files-found: error
   publish:
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) || inputs.release_tag != ''
     needs: ipa
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref || github.ref }}
       - uses: actions/download-artifact@v4
         with:
           pattern: Crumb-*
           path: artifacts
           merge-multiple: true
       - name: Create draft prerelease
-        if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
           REPOSITORY: ${{ github.repository }}
         run: |
+          if [ -z "$RELEASE_TAG" ]; then
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then RELEASE_TAG="$GITHUB_REF_NAME"; else
+              RELEASE_TAG="v$(sed -nE 's/^[[:space:]]*MARKETING_VERSION = ([0-9.]+);/\1/p' Crumb.xcodeproj/project.pbxproj | head -1)"
+            fi
+          fi
+          TARGET="$(git rev-parse HEAD)"
+          test -f artifacts/Crumb-Release.ipa && test -f artifacts/Crumb-Debug.ipa
           if DRAFT=$(gh release view "$RELEASE_TAG" --repo "$REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null); then
             test "$DRAFT" = true || { echo 'Refusing to modify a published release.' >&2; exit 1; }
             gh release upload "$RELEASE_TAG" artifacts/*.ipa artifacts/*-corresponding-source.tar.gz \
@@ -117,5 +126,5 @@ jobs:
           fi
           gh release create "$RELEASE_TAG" artifacts/*.ipa artifacts/*-corresponding-source.tar.gz \
             artifacts/IPATOOL-LICENSE --repo "$REPOSITORY" \
-            --draft --prerelease --title "$RELEASE_TAG" \
-            --notes 'Unsigned development IPA; resign with a conventional sideloader. See README.md and docs/DEVELOPMENT.md for build instructions and limitations. Redistribution rights for the upstream project must be resolved before publication.'
+            --target "$TARGET" --draft --prerelease --title "$RELEASE_TAG" \
+            --notes 'Release and Debug builds.'
