@@ -146,9 +146,9 @@ struct StoreVersionsView: View {
                         }
                         Section("Decrypted") {
                             Button { download(choice, install:false, decrypt:true) } label: { Label("Download decrypted",systemImage:"lock.open") }
-                                .disabled(!DeviceWorkflow.decryptSupported)
+                                .disabled(AppGroupDecryption.container() == nil)
                             Button { download(choice, install:true, decrypt:true) } label: { Label("Download decrypted and install",systemImage:"arrow.down.app") }
-                                .disabled(!DeviceWorkflow.decryptSupported)
+                                .disabled(AppGroupDecryption.container() == nil)
                             NavigationLink("Decrypter settings") { DeviceSetupView() }
                         }
 
