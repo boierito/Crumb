@@ -1,0 +1,36 @@
+name: Experimental compatibility checks
+on:
+  push:
+    branches: ['fix/auth-experiment']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wasm-arm64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify pinned public emulator
+        run: |
+          curl --fail --location --retry 3 --max-time 120 https://github.com/AlexAltea/unicorn.js/releases/download/v2.1.4/unicorn_aarch64.js -o "$RUNNER_TEMP/unicorn_aarch64.js"
+          echo "b497aa99d973f0a5eb27fe7e14e8d32f76298bf6cc6008f9035c4a8d8b91cb37  $RUNNER_TEMP/unicorn_aarch64.js" | sha256sum -c -
+      - name: Node WASM smoke test
+        run: node experiments/wasm-arm64/run.cjs "$RUNNER_TEMP/unicorn_aarch64.js"
+      - name: Install WebKit test environment
+        run: |
+          npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/wasm-probe" playwright@1.56.1
+          "$RUNNER_TEMP/wasm-probe/node_modules/.bin/playwright" install --with-deps webkit
+      - name: Browser WASM smoke test
+        run: |
+          PROBE_PLAYWRIGHT="$RUNNER_TEMP/wasm-probe/node_modules/playwright" node experiments/wasm-arm64/run.cjs "$RUNNER_TEMP/unicorn_aarch64.js"
+  protocol-fixtures:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test with synthetic responses only
+        run: swift test --package-path MapleSyrup/SAPKit
