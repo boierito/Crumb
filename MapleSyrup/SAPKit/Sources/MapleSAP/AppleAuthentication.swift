@@ -76,16 +76,19 @@ public struct AppleAuthentication {
     private let recoveryAttempts: Int
     private let recoveryWindow: TimeInterval?
     private let now: () -> Date
+    private let closeConnection: Bool
     public init(transport: AuthenticationTransport, signer: ActionSigning,
                 persistence: StoreAccountPersistence,
                 proof: StoreProofProvider? = nil,
                 diagnostic: @escaping (String) async -> Void = { _ in },
                 automaticRecovery: Bool = false,
+                closeConnection: Bool = true,
                 now: @escaping () -> Date = Date.init,
                 sleep: @escaping (TimeInterval) async throws -> Void = {
                     try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000))
                 }) {
         self.transport = transport; self.signer = signer; self.persistence = persistence; self.proof = proof; self.sleep = sleep; self.diagnostic = diagnostic; self.now = now
+        self.closeConnection = closeConnection
         recoveryAttempts = 3
         recoveryWindow = automaticRecovery ? 30 : nil
     }
@@ -214,7 +217,7 @@ public struct AppleAuthentication {
             request.setValue("application/x-apple-plist", forHTTPHeaderField: "Content-Type")
             request.setValue(storefront, forHTTPHeaderField: "X-Apple-Store-Front")
             request.setValue(SAPProtocol.userAgent, forHTTPHeaderField: "User-Agent")
-            request.setValue("close", forHTTPHeaderField: "Connection")
+            if closeConnection { request.setValue("close", forHTTPHeaderField: "Connection") }
             // Native iPadN login requires one-time X-Apple-AMD device proof.
             // Only attach it to the exact trusted Apple Store authentication paths.
             if let proof, Self.needsStoreProof(endpoint) {
@@ -243,8 +246,11 @@ public struct AppleAuthentication {
                 let redirectPresent = !(response.value(forHTTPHeaderField: "Location")?
                     .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
                 let proofActionPresent = response.value(forHTTPHeaderField: "X-Apple-AMD-Action") != nil
+                let proofAttached = request.value(forHTTPHeaderField: "X-Apple-AMD") != nil
+                let contentType = response.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
+                let mime = contentType.contains("html") ? "html" : (contentType.contains("plist") || contentType.contains("xml") ? "plist-or-xml" : (contentType.isEmpty ? "absent" : "other"))
                 await diagnostic(ResponseDiagnostic.response(data, status: response.statusCode, scope: "authentication", attempt: attempt, secrets: secrets)
-                    + "; route=\(route); bytes=\(data.count); redirect-location=\(redirectPresent); device-action-present=\(proofActionPresent)")
+                    + "; route=\(route); bytes=\(data.count); redirect-location=\(redirectPresent); device-action-present=\(proofActionPresent); proof-attached=\(proofAttached); mime=\(mime)")
                 guard data.count <= SAPProtocol.maximumBodySize else { throw SAPError.oversizedResponse }
                 let result = try? ApplePlist.dictionary(data)
                 // Apple Store SP/RP requests must be processed before interpreting

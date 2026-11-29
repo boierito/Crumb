@@ -18,7 +18,10 @@ extension AppData {
         if action == .requestNewCode { clearLoginPreparation() }
         isAuthenticating = true
         authenticationError = ""
+        var reuseConnection = false
         #if DEBUG
+        reuseConnection = UserDefaults.standard.bool(forKey: "authExperimentReuseConnection")
+        recordDebugEvent("Experiment: HTTP connection=\(reuseConnection ? "reused" : "isolated")")
         recordDebugEvent("Sign-in started; action=\(action == .submit ? "submit" : "request-code")")
         #endif
         authenticationTask = Task {
@@ -28,12 +31,12 @@ extension AppData {
             do {
                 try Task.checkCancellation()
                 let prepared: PreparedAppleLogin
-                if let existing = preparedAppleLogin, existing.canReuse(for: input.email) {
+                if let existing = preparedAppleLogin, existing.canReuse(for: input.email), existing.reuseConnection == reuseConnection {
                     prepared = existing
                 } else {
                     if let existing = preparedAppleLogin { await existing.close() }
                     preparedAppleLogin = nil
-                    prepared = try PreparedAppleLogin(email: input.email, cookies: input.cookies)
+                    prepared = try PreparedAppleLogin(email: input.email, cookies: input.cookies, reuseConnection: reuseConnection)
                     preparedAppleLogin = prepared
                 }
                 preparation = prepared
@@ -43,11 +46,11 @@ extension AppData {
                     persistence: KeychainStoreAccount(), proof: CrumbSAPStoreProof(), diagnostic: { event in
                         #if DEBUG
                         // Only the fixed response summary is allowed in the shareable report.
-                        if event.hasPrefix("scope=authentication; attempt=") {
+                        if event.hasPrefix("scope=authentication; attempt=") || event.hasPrefix("cookie-jar-count=") || event.hasPrefix("authentication-redirect=received;") {
                             await MainActor.run { self.recordDebugEvent(event) }
                         }
                         #endif
-                    }, automaticRecovery: true)
+                    }, automaticRecovery: true, closeConnection: !prepared.reuseConnection)
                 guard let endpoint = prepared.endpoint else { throw CancellationError() }
                 let outcome = try await authentication.login(email: input.email, password: input.password, code: input.code,
                     identity: prepared.identity, endpoint: endpoint, resolvedEndpoint: { endpoint in
@@ -226,15 +229,17 @@ final class PreparedAppleLogin {
     let email: String
     let identity: MachineIdentity
     let loginTransport: AppleAuthenticationTransport
+    let reuseConnection: Bool
     private let sapTransport = AppleSAPTransport()
     private var signer: (any ActionSigning)?
     private var closed = false
     var endpoint: URL?
     private(set) var expiresAt = Date.distantPast
-    init(email: String, cookies: [StoreCookie]) throws {
+    init(email: String, cookies: [StoreCookie], reuseConnection: Bool = false) throws {
         self.email = email
+        self.reuseConnection = reuseConnection
         identity = try KeychainMachineIdentity.loadOrCreate()
-        loginTransport = AppleAuthenticationTransport(cookies: cookies, isolatedConnections: true)
+        loginTransport = AppleAuthenticationTransport(cookies: cookies, isolatedConnections: !reuseConnection)
     }
     func canReuse(for email: String) -> Bool {
         !closed && self.email == email && signer != nil && expiresAt > Date()

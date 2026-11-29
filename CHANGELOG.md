@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.4 — experimental build 23060
+
+- Debug-only controlled transport comparison, keeping the stable baseline as default.
+- Add fixed-field diagnostics for cookies, device proof presence and response MIME category.
+- The experimental branch builds independently without publishing the stable release.
+
 ## 2.0.4 — build 23059
 
 - Normalize validated authentication redirects and accept both Store Bag envelope formats.

@@ -117,13 +117,20 @@ private struct CommunityButtonStyle: ButtonStyle {
 #if DEBUG
 private struct CrumbDebugConsole: View {
     @EnvironmentObject private var appData: AppData
+    @AppStorage("authExperimentReuseConnection") private var reuseConnection = false
     private var report: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-        return (["Crumb \(version) (\(build)) — Debug", "OS: \(ProcessInfo.processInfo.operatingSystemVersionString)"] + appData.debugEvents).joined(separator: "\n")
+        return (["Crumb \(version) (\(build)) — Debug (experimental)", "OS: \(ProcessInfo.processInfo.operatingSystemVersionString)"] + appData.debugEvents).joined(separator: "\n")
     }
     var body: some View {
         List {
+            Section("Authentication experiment") {
+                Toggle("Reuse HTTP connection", isOn: $reuseConnection)
+                    .disabled(appData.isAuthenticating)
+                Text("Off: baseline transport. On: reuse the ephemeral HTTP session. Change only between sign-in attempts.")
+                    .font(.caption)
+            }
             Section("Session diagnostics") {
                 Text(report).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                 ShareLink(item: report) { Label("Share diagnostics", systemImage: "square.and.arrow.up") }
