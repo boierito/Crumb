@@ -16,3 +16,6 @@ xcuserdata/
 
 # Cargo registry extraction marker (not source).
 .cargo-ok
+
+# Downloaded SAP runtime bundle (local build artifact).
+Crumb/SAPRuntime.zip

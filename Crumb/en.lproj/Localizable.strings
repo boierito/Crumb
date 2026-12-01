@@ -183,3 +183,30 @@
 "Shared Keychain" = "Shared Keychain";
 "Push notifications" = "Push notifications";
 "Associated domains" = "Associated domains";
+
+/* App Store detail page */
+"Loading more apps…" = "Loading more apps…";
+"No more results" = "No more results";
+"Screenshots" = "Screenshots";
+"Description" = "Description";
+"Show more" = "Show more";
+"Show less" = "Show less";
+"What's New" = "What's New";
+"Information" = "Information";
+"Developer" = "Developer";
+"Bundle ID" = "Bundle ID";
+"Size" = "Size";
+"Category" = "Category";
+"Age Rating" = "Age Rating";
+"Requires" = "Requires";
+"Languages" = "Languages";
+"Updated" = "Updated";
+"Released" = "Released";
+"App Store ID" = "App Store ID";
+"Open in App Store" = "Open in App Store";
+"Free" = "Free";
+"price" = "price";
+"age" = "age";
+"out of 5" = "out of 5";
+"ratings" = "ratings";
+"no ratings" = "no ratings";

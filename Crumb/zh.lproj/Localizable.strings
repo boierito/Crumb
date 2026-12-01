@@ -42,3 +42,30 @@
 
 /* Community & Translation */
 "Translation Thank You" = "感谢 Crumb 社区帮助我们翻译！";
+
+/* App Store detail page */
+"Loading more apps…" = "正在加载更多应用…";
+"No more results" = "没有更多结果了";
+"Screenshots" = "截图";
+"Description" = "介绍";
+"Show more" = "展开";
+"Show less" = "收起";
+"What's New" = "新功能";
+"Information" = "信息";
+"Developer" = "开发者";
+"Bundle ID" = "包标识";
+"Size" = "大小";
+"Category" = "类别";
+"Age Rating" = "年龄分级";
+"Requires" = "系统要求";
+"Languages" = "语言";
+"Updated" = "更新日期";
+"Released" = "上架日期";
+"App Store ID" = "App Store ID";
+"Open in App Store" = "在 App Store 中打开";
+"Free" = "免费";
+"price" = "价格";
+"age" = "年龄";
+"out of 5" = "满分 5";
+"ratings" = "评分";
+"no ratings" = "暂无评分";

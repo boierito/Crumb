@@ -14,6 +14,32 @@ struct ITunesApp: Codable, Identifiable {
     let artworkUrl100: String
     let artistName: String
     let primaryGenreName: String?
+    // Store page metadata. Everything below is optional so older or trimmed
+    // responses still decode.
+    let artworkUrl512: String?
+    let sellerName: String?
+    let bundleId: String?
+    let genres: [String]?
+    let description: String?
+    let releaseNotes: String?
+    let version: String?
+    let currentVersionReleaseDate: String?
+    let releaseDate: String?
+    let averageUserRating: Double?
+    let userRatingCount: Int?
+    let formattedPrice: String?
+    let contentAdvisoryRating: String?
+    let minimumOsVersion: String?
+    let fileSizeBytes: String?
+    let languageCodesISO2A: [String]?
+    let screenshotUrls: [String]?
+    let ipadScreenshotUrls: [String]?
+    let trackCensoredName: String?
+
+    var ratingText: String? {
+        guard let rating = averageUserRating, rating > 0 else { return nil }
+        return String(format: "%.1f", rating)
+    }
 }
 
 struct AppSearchView: View {
@@ -25,7 +51,13 @@ struct AppSearchView: View {
     @State private var isSearching = false
     @State private var searchError = ""
     @State private var searchTask: Task<Void, Never>?
+    @State private var loadMoreTask: Task<Void, Never>?
     @State private var showRegion = false
+    @State private var nextOffset = 0
+    @State private var hasMore = false
+    @State private var isLoadingMore = false
+    @State private var selectedApp: ITunesApp?
+    private let pageSize = 50
 
     private var directInput: Bool {
         let value = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -72,7 +104,7 @@ struct AppSearchView: View {
                     }.padding(.vertical, 8)
                 }
                 ForEach(results) { app in
-                    Button { choose(app.trackViewUrl) } label: {
+                    Button { selectedApp = app } label: {
                         HStack(spacing: 12) {
                             AsyncImage(url: URL(string: app.artworkUrl100)) { image in
                                 image.resizable().aspectRatio(contentMode: .fit)
@@ -81,7 +113,15 @@ struct AppSearchView: View {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(app.trackName).font(.headline).foregroundStyle(.primary)
                                 Text(app.artistName).font(.subheadline).foregroundStyle(.secondary)
-                                if let genre = app.primaryGenreName { Text(genre).font(.caption).foregroundStyle(.secondary) }
+                                HStack(spacing: 6) {
+                                    if let genre = app.primaryGenreName { Text(genre) }
+                                    if let rating = app.ratingText {
+                                        Text("·")
+                                        Image(systemName: "star.fill").font(.caption2)
+                                        Text(rating)
+                                    }
+                                }
+                                .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
@@ -94,6 +134,20 @@ struct AppSearchView: View {
                     .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                     .disabled(appData.isDowngrading || appData.storeRequestCount > 0)
+                    .onAppear { if app.id == results.last?.id { loadNextPage() } }
+                }
+                if hasMore && !results.isEmpty {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Loading more apps…").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .listRowSeparator(.hidden)
+                } else if !results.isEmpty && results.count > pageSize {
+                    Text("No more results").font(.caption).foregroundStyle(.tertiary)
+                        .frame(maxWidth: .infinity)
+                        .listRowSeparator(.hidden)
                 }
                 if appData.isDowngrading {
                     Section {
@@ -115,10 +169,19 @@ struct AppSearchView: View {
                 }
             }
             .sheet(isPresented: $showRegion) { CatalogRegionView() }
+            .sheet(item: $selectedApp) { app in
+                AppDetailView(app: app) { url in
+                    selectedApp = nil
+                    choose(url)
+                }
+            }
             .onChange(of: query) { _ in triggerSearch() }
             .onChange(of: appData.catalogCountry) { _ in triggerSearch() }
             .onAppear { if results.isEmpty { triggerSearch() } }
-            .onDisappear { searchTask?.cancel(); isSearching = false }
+            .onDisappear {
+                searchTask?.cancel(); loadMoreTask?.cancel()
+                isSearching = false; isLoadingMore = false
+            }
         }
     }
     private func choose(_ input: String) {
@@ -127,31 +190,59 @@ struct AppSearchView: View {
         else { appData.appLink = input; dismiss() }
     }
     private func triggerSearch() {
-        searchTask?.cancel()
+        searchTask?.cancel(); loadMoreTask?.cancel()
         results = []; searchError = ""; isSearching = false
+        isLoadingMore = false; hasMore = false; nextOffset = 0
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty, !directInput else { return }
-        let country = appData.catalogCountry
         isSearching = true
         searchTask = Task {
-            do {
-                try await Task.sleep(nanoseconds: 300_000_000)
-                var components = URLComponents(string: "https://itunes.apple.com/search")!
-                components.queryItems = [URLQueryItem(name: "term", value: term), URLQueryItem(name: "entity", value: "software"), URLQueryItem(name: "limit", value: "25"), URLQueryItem(name: "country", value: country)]
-                guard let url = components.url else { throw URLError(.badURL) }
-                let (data, response) = try await URLSession.shared.data(from: url)
-                try Task.checkCancellation()
-                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                    throw URLError(.badServerResponse)
-                }
-                results = try JSONDecoder().decode(ITunesSearchResponse.self, from: data).results
-                isSearching = false
-            } catch {
-                guard !Task.isCancelled, (error as? URLError)?.code != .cancelled else { return }
-                searchError = "Could not search App Store. Check your connection and try again."
-                isSearching = false
-            }
+            do { try await Task.sleep(nanoseconds: 300_000_000) } catch { return }
+            await fetchPage(term: term, offset: 0, appending: false)
         }
+    }
+    private func loadNextPage() {
+        guard hasMore, !isLoadingMore, !isSearching, !results.isEmpty else { return }
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return }
+        isLoadingMore = true
+        loadMoreTask = Task { await fetchPage(term: term, offset: nextOffset, appending: true) }
+    }
+    private func fetchPage(term: String, offset: Int, appending: Bool) async {
+        do {
+            var components = URLComponents(string: "https://itunes.apple.com/search")!
+            components.queryItems = [
+                URLQueryItem(name: "term", value: term),
+                URLQueryItem(name: "entity", value: "software"),
+                URLQueryItem(name: "limit", value: "\(pageSize)"),
+                URLQueryItem(name: "offset", value: "\(offset)"),
+                URLQueryItem(name: "country", value: appData.catalogCountry)
+            ]
+            guard let url = components.url else { throw URLError(.badURL) }
+            let (data, response) = try await URLSession.shared.data(from: url)
+            try Task.checkCancellation()
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+                throw URLError(.badServerResponse)
+            }
+            let payload = try JSONDecoder().decode(ITunesSearchResponse.self, from: data)
+            if appending {
+                let known = Set(results.map(\.trackId))
+                results.append(contentsOf: payload.results.filter { !known.contains($0.trackId) })
+            } else {
+                results = payload.results
+            }
+            nextOffset = offset + payload.results.count
+            hasMore = !payload.results.isEmpty && payload.results.count == pageSize && results.count < payload.resultCount
+            searchError = ""
+        } catch {
+            if !Task.isCancelled, (error as? URLError)?.code != .cancelled, !appending {
+                searchError = "Could not search App Store. Check your connection and try again."
+            }
+            if appending { hasMore = false }
+        }
+        guard !Task.isCancelled else { return }
+        isSearching = false
+        isLoadingMore = false
     }
 }
 
