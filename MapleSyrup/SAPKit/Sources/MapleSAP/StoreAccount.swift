@@ -32,7 +32,7 @@ public struct StoreAccount: Codable, Equatable {
 
     public func validate(identity: MachineIdentity) throws {
         guard guid == identity.guid, !dsid.isEmpty, dsid.allSatisfy({ $0.isASCII && $0.isNumber }),
-              !passwordToken.isEmpty, !storefront.isEmpty else { throw AuthenticationError.invalidSession }
+              !passwordToken.isEmpty else { throw AuthenticationError.invalidSession }
         _ = try AuthenticationEndpoint.validate(authenticationURL)
         if let pod = pod, !pod.isEmpty, !pod.allSatisfy({ $0.isASCII && $0.isNumber }) {
             throw AuthenticationError.invalidSession
@@ -73,39 +73,52 @@ public protocol StoreAccountPersistence {
 }
 
 public enum AuthenticationEndpoint {
-    private static let path = "/WebObjects/MZFinance.woa/wa/authenticate"
+    private static let financePath = "/WebObjects/MZFinance.woa/wa/authenticate"
+    private static let nativeHost = "auth.itunes.apple.com"
+    private static let buyHost = "buy.itunes.apple.com"
     private static let nativePaths: Set<String> = ["/auth/v1/native", "/auth/v1/native/", "/auth/v1/native/fast", "/auth/v1/native/fast/"]
-    // Same authentication host/path policy as current ipatool. Bag-only SAP
-    // probes may discover other endpoints; credentials never use a fallback.
+
     public static func validate(_ url: URL) throws -> URL {
-        do { _ = try SAPConfiguration.trustedAppleURL(url.absoluteString) }
-        catch { throw AuthenticationError.invalidRedirect }
-        let host = url.host?.lowercased() ?? ""
-        // URL.path may strip a terminal slash. Validate the URLComponents raw
-        // HTTP path instead; exact literals also reject encoded path aliases.
-        let rawPath = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath
-        let native = host == "auth.itunes.apple.com" && rawPath.map { nativePaths.contains($0) } == true
-        let finance = (host == "buy.itunes.apple.com" || host.hasSuffix("-buy.itunes.apple.com")) &&
-            (rawPath == path || rawPath == path + "/")
-        guard native || finance
-        else { throw AuthenticationError.invalidRedirect }
-        return url
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: true),
+              components.scheme?.lowercased() == "https", let host = components.host?.lowercased(),
+              components.user == nil, components.password == nil, components.fragment == nil,
+              components.port == nil || components.port == 443 else { throw AuthenticationError.invalidRedirect }
+
+        let path = components.percentEncodedPath
+        if host == nativeHost, nativePaths.contains(path) { return url }
+        if host == buyHost || pod(in: url) != nil, path == financePath || path == financePath + "/" { return url }
+        throw AuthenticationError.invalidRedirect
     }
 
-    // ipatool f9aa653: normalize the INITIAL Bag URL only, after validating it.
-    // Apple's bare authenticate path can return unusable 301/204/HTML replies.
-    // Preserve the advertised host, port and encoded routing query. Apply the
-    // same validated normalization to server-supplied authentication redirects.
+    static func usesDeviceProof(_ url: URL) -> Bool {
+        url.host?.lowercased() == nativeHost && (try? validate(url)) != nil
+    }
+
+    static func pod(in url: URL) -> String? {
+        guard let host = url.host?.lowercased(), host.hasPrefix("p"), host.hasSuffix("-" + buyHost) else { return nil }
+        let value = host.dropFirst().dropLast(buyHost.count + 1)
+        guard !value.isEmpty, value.utf8.allSatisfy({ (48...57).contains($0) }) else { return nil }
+        return String(value)
+    }
+
+    static func fromBag(_ data: Data) throws -> URL {
+        guard let root = try? ApplePlist.dictionary(data) else { throw SAPError.invalidBag }
+        let entries = root["urlBag"] as? [String: Any] ?? root
+        guard let address = entries["authenticateAccount"] as? String, let url = URL(string: address) else {
+            throw SAPError.invalidBag
+        }
+        return try initial(url)
+    }
+
     public static func initial(_ url: URL) throws -> URL {
         let validated = try validate(url)
-        guard var components = URLComponents(url: validated, resolvingAgainstBaseURL: false) else {
+        if validated.host?.lowercased() == nativeHost { return validated }
+        guard var components = URLComponents(url: validated, resolvingAgainstBaseURL: true) else {
             throw AuthenticationError.invalidRedirect
         }
-        if validated.host?.lowercased() != "auth.itunes.apple.com" {
-            components.percentEncodedPath = path + "/"
-        }
+        components.percentEncodedPath = financePath + "/"
         guard let normalized = components.url else { throw AuthenticationError.invalidRedirect }
-        return try validate(normalized)
+        return normalized
     }
 
     public static func redirect(from base: URL, location: String) throws -> URL {

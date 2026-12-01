@@ -52,18 +52,9 @@ public struct SAPConfiguration: Equatable {
         let versionString = (rawVersion as? String) ?? (rawVersion as? NSNumber)?.stringValue
         guard let string = versionString, let version = UInt32(string) else { throw SAPError.invalidBag }
         guard version == 200 else { throw SAPError.unsupportedVersion }
-        var authURL = try trustedAppleURL(authentication)
-        let host = authURL.host!.lowercased()
-        let nativePaths: Set<String> = ["/auth/v1/native", "/auth/v1/native/", "/auth/v1/native/fast", "/auth/v1/native/fast/"]
-        let rawPath = URLComponents(url: authURL, resolvingAgainstBaseURL: false)?.percentEncodedPath
-        let modern = host == "auth.itunes.apple.com" && rawPath.map { nativePaths.contains($0) } == true
-        // Native routes are now part of the credential allowlist. Their device
-        // proof challenges are resolved through the iPadN SAP runtime.
-        // Validate BEFORE normalization so a foreign/encoded path is not repaired.
-        if !modern {
-            do { authURL = try AuthenticationEndpoint.initial(authURL) }
-            catch { throw SAPError.invalidEndpoint }
-        }
+        let authURL: URL
+        do { authURL = try AuthenticationEndpoint.initial(trustedAppleURL(authentication)) }
+        catch { throw SAPError.invalidEndpoint }
         return SAPConfiguration(authenticationURL: authURL, setupURL: try trustedAppleURL(setup),
                                 certificateURL: try trustedAppleURL(certificate), version: version)
     }

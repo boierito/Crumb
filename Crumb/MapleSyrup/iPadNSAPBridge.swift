@@ -3,8 +3,6 @@ import MapleSAP
 import SwiftUI
 import WebKit
 
-// Full iPadN WebAssembly/WebKit signing implementation is provided by
-// CrumbSAPSigner and the verified SAPRuntime.zip, never by the old Go emulator.
 extension CrumbSAPSigner {
     static let shared = CrumbSAPSigner()
 }

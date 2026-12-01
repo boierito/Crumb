@@ -83,7 +83,9 @@ public actor StoreSession {
         }
     }
     private func catalogCountry(_ override: String?) throws -> String {
-        guard let override else { return try Storefront.country(account.storefront) }
+        guard let override else {
+            return account.storefront.isEmpty ? "us" : try Storefront.country(account.storefront)
+        }
         let code = override.lowercased()
         guard Storefront.catalogCountries.contains(code) else { throw StoreError.unsupportedStorefront }
         return code
@@ -182,19 +184,20 @@ public actor StoreSession {
     }
     private func purchaseFree(_ app: StoreApp, storefrontRecovered: Bool = false) async throws {
         guard app.price == 0 else { throw StoreError.paidPurchase }
-        // The live Bag's MZBuy buyProduct is not ipatool's Configurator purchase
-        // service. Derive the MZFinance sibling from the validated authenticated
-        // endpoint; host comes from the dynamic session/pod, not a fixed server.
         let authenticated = try AuthenticationEndpoint.validate(account.authenticationURL)
         guard var components = URLComponents(url: authenticated, resolvingAgainstBaseURL: false) else { throw SAPError.invalidEndpoint }
-        components.path = "/" + authenticated.path.split(separator: "/").dropLast().joined(separator: "/") + "/buyProduct"
+        components.path = "/WebObjects/MZFinance.woa/wa/buyProduct"
         components.query = nil
-        if let pod = account.pod, !pod.isEmpty { components.host = "p\(pod)-buy.itunes.apple.com" }
+        if let pod = account.pod, !pod.isEmpty {
+            components.host = "p\(pod)-buy.itunes.apple.com"
+        } else if AuthenticationEndpoint.usesDeviceProof(authenticated) {
+            components.host = "buy.itunes.apple.com"
+        }
         guard let purchaseURL = components.url else { throw SAPError.invalidEndpoint }
         var body: [String: Any] = ["appExtVrsId": "0", "hasAskedToFulfillPreorder": "true", "buyWithoutAuthorization": "true",
             "hasDoneAgeCheck": "true", "guid": identity.guid, "needDiv": "0", "origPage": "Software-\(app.id)",
             "origPageLocation": "Buy", "price": "0", "pricingParameters": "STDQ", "productType": "C", "salableAdamId": NSNumber(value: UInt64(app.id) ?? 0)]
-        let regional = app.catalogCountry.map { $0 != (try? Storefront.country(account.storefront)) } ?? false
+        let regional = app.catalogCountry.map { $0 != (try? catalogCountry(nil)) } ?? false
         if regional {
             // DLiPA v1.4's verified nine-key request, without ipatool's page flags.
             body.removeValue(forKey: "needDiv")
@@ -262,7 +265,7 @@ public actor StoreSession {
         request.setValue(account.dsid, forHTTPHeaderField: "iCloud-DSID")
         request.setValue(account.dsid, forHTTPHeaderField: "X-Dsid")
         if token {
-            request.setValue(account.storefront, forHTTPHeaderField: "X-Apple-Store-Front")
+            request.setValue(account.storefront.isEmpty ? nil : account.storefront, forHTTPHeaderField: "X-Apple-Store-Front")
             request.setValue(account.passwordToken, forHTTPHeaderField: "X-Token")
         }
         let data = try await send(request, retry: retry, userAgent: userAgent, secrets: [body["kbsync"] as? String ?? ""])

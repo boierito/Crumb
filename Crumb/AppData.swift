@@ -102,8 +102,6 @@ final class AppData: ObservableObject {
     var codeResendCooldownTask: Task<Void, Never>?
     var authenticationTask: Task<Void, Never>?
     var didRestoreStoreAccount = false
-    var preparedAppleLogin: PreparedAppleLogin?
-    var loginPreparationExpiry: Task<Void, Never>?
     @Published var showStoreVersions = false
     @Published var downloadedIPAURL: URL?
     @Published var downloadReady: DownloadRecord?

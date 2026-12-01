@@ -52,6 +52,9 @@ jobs:
             build/Native
           key: native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('NativeDevice/Cargo.lock', 'NativeDevice/vendor/**', 'MapleSyrup/NativeIPA/**', 'scripts/build-ipa-native.sh') }}
           restore-keys: native-${{ runner.os }}-${{ runner.arch }}-
+      - name: Verify Apple sign-in flow
+        if: matrix.configuration == 'Release'
+        run: swift test --package-path MapleSyrup/SAPKit
       - name: Build and package unsigned IPA
         env:
           CONFIGURATION: ${{ matrix.configuration }}
