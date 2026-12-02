@@ -21,6 +21,7 @@ struct AppSearchView: View {
     var embedded = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject var appData: AppData
     @State private var query = ""
     @State private var results: [ITunesApp] = []
@@ -136,12 +137,13 @@ struct AppSearchView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(CrumbRowPressStyle())
                             .accessibilityHint("Choose version".localized)
                             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                             .disabled(appData.isDowngrading || appData.storeRequestCount > 0)
                         }
                     }
+                    .transition(.opacity)
                 }
                 if appData.isDowngrading {
                     Section {
@@ -185,8 +187,11 @@ struct AppSearchView: View {
                 guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
                     throw URLError(.badServerResponse)
                 }
-                results = try JSONDecoder().decode(ITunesSearchResponse.self, from: data).results
-                isSearching = false
+                let fetchedResults = try JSONDecoder().decode(ITunesSearchResponse.self, from: data).results
+                withAnimation(CrumbMotion.listChange(reduceMotion: reduceMotion)) {
+                    results = fetchedResults
+                    isSearching = false
+                }
             } catch {
                 guard !Task.isCancelled, (error as? URLError)?.code != .cancelled else { return }
                 searchError = "Could not search App Store. Check your connection and try again."

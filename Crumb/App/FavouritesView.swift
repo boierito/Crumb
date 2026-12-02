@@ -5,6 +5,7 @@ struct FavouritesView: View {
     var embedded = false
     @EnvironmentObject var appData: AppData
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     var body: some View {
         NavigationStack {
@@ -24,15 +25,17 @@ struct FavouritesView: View {
                                 if embedded { appData.openAppSelection(favourite.appLink, country: favourite.catalogCountry ?? appData.accountCountry) }
                                 else { appData.appLink = favourite.appLink; dismiss() }
                             } label: { FavouriteAppCell(favourite: favourite) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(CrumbRowPressStyle())
                         }
                         .onDelete { indexSet in
                             let snapshot = appData.favourites
                             let selected = indexSet.compactMap { index in
                                 snapshot.indices.contains(index) ? snapshot[index] : nil
                             }
-                            for favourite in selected {
-                                appData.favourites = FavouritesStore.remove(favourite)
+                            withAnimation(CrumbMotion.listChange(reduceMotion: reduceMotion)) {
+                                for favourite in selected {
+                                    appData.favourites = FavouritesStore.remove(favourite)
+                                }
                             }
                         }
                     }
