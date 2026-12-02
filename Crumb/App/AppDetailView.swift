@@ -10,30 +10,87 @@ struct AppDetailView: View {
 
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var appData: AppData
+    @State private var displayApp: ITunesApp
+    @State private var selectedLang: String?
+    @State private var isLoadingLanguage = false
     @State private var expandedDescription = false
     @State private var lightbox: ScreenshotLightbox?
     @State private var showNotes = false
 
+    init(app: ITunesApp, onChooseVersion: @escaping (String) -> Void) {
+        self.app = app
+        self.onChooseVersion = onChooseVersion
+        _displayApp = State(initialValue: app)
+    }
+
     private var screenshots: [String] {
-        let phone = app.screenshotUrls ?? []
+        let phone = displayApp.screenshotUrls ?? []
         if !phone.isEmpty { return phone }
-        return app.ipadScreenshotUrls ?? []
+        return displayApp.ipadScreenshotUrls ?? []
     }
     private var priceText: String {
-        guard let price = app.formattedPrice, !price.isEmpty else { return "Free" }
+        guard let price = displayApp.formattedPrice, !price.isEmpty else { return "Free" }
         return price
     }
-    /// Localized names for the ISO 639-1 language codes the app declares
-    /// support for; duplicates (e.g. "ZH" listed twice) are removed.
-    private var languageNames: [String] {
-        guard let codes = app.languageCodesISO2A else { return [] }
+    /// Deduplicated ISO 639-1 language codes the app declares support for.
+    private var languageCodes: [String] {
+        guard let codes = displayApp.languageCodesISO2A else { return [] }
         var seen = Set<String>()
         return codes.compactMap { code in
             let key = code.uppercased()
             guard !seen.contains(key) else { return nil }
             seen.insert(key)
-            return Locale.current.localizedString(forLanguageCode: code.lowercased()) ?? code
+            return key
         }
+    }
+
+    private func languageName(_ code: String) -> String {
+        Locale.current.localizedString(forLanguageCode: code.lowercased()) ?? code.uppercased()
+    }
+
+    /// The lookup endpoint takes a loose language tag; plain "zh" resolves to
+    /// Traditional Chinese, so map it to Simplified for the Chinese picker.
+    private func lookupLanguageTag(_ code: String) -> String {
+        code.uppercased() == "ZH" ? "zh-CN" : code.lowercased()
+    }
+
+    private var selectedLanguageName: String {
+        guard let selectedLang else { return NSLocalizedString("Default", comment: "Default store language") }
+        return languageName(selectedLang)
+    }
+
+    private func selectLanguage(_ code: String?) {
+        selectedLang = code
+        expandedDescription = false
+        showNotes = false
+        guard let code else { displayApp = app; return }
+        isLoadingLanguage = true
+        Task { await loadLocalizedCopy(code) }
+    }
+
+    private func loadLocalizedCopy(_ code: String) async {
+        do {
+            var components = URLComponents(string: "https://itunes.apple.com/lookup")!
+            components.queryItems = [
+                URLQueryItem(name: "id", value: "\(app.trackId)"),
+                URLQueryItem(name: "country", value: appData.catalogCountry),
+                URLQueryItem(name: "lang", value: lookupLanguageTag(code))
+            ]
+            guard let url = components.url else { return }
+            let (data, response) = try await URLSession.shared.data(from: url)
+            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return }
+            let payload = try JSONDecoder().decode(ITunesSearchResponse.self, from: data)
+            guard let localized = payload.results.first else { return }
+            var updated = displayApp
+            if let desc = localized.description, !desc.isEmpty { updated.description = desc }
+            if let notes = localized.releaseNotes, !notes.isEmpty { updated.releaseNotes = notes }
+            if !localized.trackName.isEmpty { updated.trackName = localized.trackName }
+            if let seller = localized.sellerName { updated.sellerName = seller }
+            await MainActor.run { displayApp = updated }
+        } catch {
+            // Keep the cached copy on any network/parse failure.
+        }
+        await MainActor.run { isLoadingLanguage = false }
     }
     var body: some View {
         NavigationStack {
@@ -44,7 +101,7 @@ struct AppDetailView: View {
                     ratingAndInfo
                     if !screenshots.isEmpty { screenshotStrip }
                     descriptionSection
-                    let notes = ITunesApp.plainText(app.releaseNotes)
+                    let notes = ITunesApp.plainText(displayApp.releaseNotes)
                     if !notes.isEmpty { releaseNotesSection(notes) }
                     detailsSection
                     Color.clear.frame(height: 24)
@@ -69,7 +126,7 @@ struct AppDetailView: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 14) {
-            AsyncImage(url: URL(string: app.artworkUrl512 ?? app.artworkUrl100)) { image in
+            AsyncImage(url: URL(string: displayApp.artworkUrl512 ?? displayApp.artworkUrl100)) { image in
                 image.resizable().aspectRatio(contentMode: .fit)
             } placeholder: {
                 RoundedRectangle(cornerRadius: 18).fill(Color.secondary.opacity(0.15))
@@ -80,13 +137,13 @@ struct AppDetailView: View {
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.quaternary, lineWidth: 0.5))
 
             VStack(alignment: .leading, spacing: 5) {
-                Text(app.trackName).font(.title3.weight(.semibold)).lineLimit(3)
-                Text(app.sellerName ?? app.artistName).font(.subheadline).foregroundStyle(.secondary)
+                Text(displayApp.trackName).font(.title3.weight(.semibold)).lineLimit(3)
+                Text(displayApp.sellerName ?? displayApp.artistName).font(.subheadline).foregroundStyle(.secondary)
                 HStack(spacing: 8) {
                     Text(priceText).font(.caption.weight(.semibold))
                         .padding(.horizontal, 8).padding(.vertical, 2)
                         .background(Color.secondary.opacity(0.12), in: Capsule())
-                    if let genre = app.primaryGenreName {
+                    if let genre = displayApp.primaryGenreName {
                         Text(genre).font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -101,17 +158,17 @@ struct AppDetailView: View {
 
     private var ratingAndInfo: some View {
         HStack(spacing: 0) {
-            if let rating = app.averageUserRating, rating > 0 {
+            if let rating = displayApp.averageUserRating, rating > 0 {
                 metric(title: String(format: "%.1f", rating).uppercased(), subtitle: "out of 5")
                 divider
-                metric(title: compactCount(app.userRatingCount), subtitle: "ratings")
+                metric(title: compactCount(displayApp.userRatingCount), subtitle: "ratings")
             } else {
                 metric(title: "—", subtitle: "no ratings")
                 divider
-                metric(title: app.contentAdvisoryRating ?? "—", subtitle: "age")
+                metric(title: displayApp.contentAdvisoryRating ?? "—", subtitle: "age")
             }
             divider
-            metric(title: app.formattedPrice ?? "—", subtitle: "price")
+            metric(title: displayApp.formattedPrice ?? "—", subtitle: "price")
         }
         .padding(.vertical, 14)
     }
@@ -154,12 +211,12 @@ struct AppDetailView: View {
     }
 
     private var descriptionSection: some View {
-        let full = app.plainDescription
+        let full = displayApp.plainDescription
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Description").font(.headline)
                 Spacer()
-                if let version = app.version {
+                if let version = displayApp.version {
                     Text("v\(version)").font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -209,17 +266,17 @@ struct AppDetailView: View {
     private var detailsSection: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Information").font(.headline).padding(.bottom, 8)
-            infoRow("Developer", app.sellerName ?? app.artistName)
+            infoRow("Developer", displayApp.sellerName ?? displayApp.artistName)
             if let bundle = app.bundleId { infoRow("Bundle ID", bundle) }
-            if let size = app.fileSizeBytes, let bytes = Double(size) {
+            if let size = displayApp.fileSizeBytes, let bytes = Double(size) {
                 infoRow("Size", ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file))
             }
-            if let genre = app.primaryGenreName { infoRow("Category", genre) }
-            if let age = app.contentAdvisoryRating { infoRow("Age Rating", age) }
-            if let os = app.minimumOsVersion { infoRow("Requires", "iOS \(os) or later") }
-            if !languageNames.isEmpty { languageRow(languageNames) }
-            if let updated = formattedDate(app.currentVersionReleaseDate) { infoRow("Updated", updated) }
-            if let released = formattedDate(app.releaseDate) { infoRow("Released", released) }
+            if let genre = displayApp.primaryGenreName { infoRow("Category", genre) }
+            if let age = displayApp.contentAdvisoryRating { infoRow("Age Rating", age) }
+            if let os = displayApp.minimumOsVersion { infoRow("Requires", "iOS \(os) or later") }
+            if !languageCodes.isEmpty { languageMenu }
+            if let updated = formattedDate(displayApp.currentVersionReleaseDate) { infoRow("Updated", updated) }
+            if let released = formattedDate(displayApp.releaseDate) { infoRow("Released", released) }
             infoRow("App Store ID", "\(app.trackId)")
         }
         .padding(.horizontal, 20)
@@ -235,13 +292,41 @@ struct AppDetailView: View {
         .overlay(alignment: .bottom) { Divider() }
     }
 
-    private func languageRow(_ names: [String]) -> some View {
+    private var languageMenu: some View {
         HStack(alignment: .top) {
             Text("Languages").font(.subheadline).foregroundStyle(.secondary)
             Spacer(minLength: 16)
-            Text(names.joined(separator: ", "))
-                .font(.subheadline)
-                .multilineTextAlignment(.trailing)
+            Menu {
+                Button { selectLanguage(nil) } label: {
+                    HStack {
+                        Text("Default")
+                        Spacer()
+                        if selectedLang == nil { Image(systemName: "checkmark") }
+                    }
+                }
+                ForEach(languageCodes, id: \.self) { code in
+                    Button { selectLanguage(code) } label: {
+                        HStack {
+                            Text(languageName(code))
+                            Spacer()
+                            if selectedLang == code { Image(systemName: "checkmark") }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    if isLoadingLanguage {
+                        ProgressView().controlSize(.small)
+                    }
+                    Text(selectedLanguageName)
+                        .font(.subheadline)
+                        .multilineTextAlignment(.trailing)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .disabled(isLoadingLanguage)
         }
         .padding(.vertical, 7)
         .overlay(alignment: .bottom) { Divider() }

@@ -9,7 +9,7 @@ struct ITunesSearchResponse: Codable {
 struct ITunesApp: Codable, Identifiable {
     var id: Int { trackId }
     let trackId: Int
-    let trackName: String
+    var trackName: String
     let trackViewUrl: String
     let artworkUrl100: String
     let artistName: String
@@ -17,11 +17,11 @@ struct ITunesApp: Codable, Identifiable {
     // Store page metadata. Everything below is optional so older or trimmed
     // responses still decode.
     let artworkUrl512: String?
-    let sellerName: String?
+    var sellerName: String?
     let bundleId: String?
     let genres: [String]?
-    let description: String?
-    let releaseNotes: String?
+    var description: String?
+    var releaseNotes: String?
     let version: String?
     let currentVersionReleaseDate: String?
     let releaseDate: String?
