@@ -44,6 +44,10 @@ struct AppDetailView: View {
         }
     }
 
+    private var languageNames: [String] {
+        languageCodes.map { languageName($0) }
+    }
+
     private func languageName(_ code: String) -> String {
         Locale.current.localizedString(forLanguageCode: code.lowercased()) ?? code.uppercased()
     }
@@ -112,10 +116,13 @@ struct AppDetailView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Link(destination: URL(string: app.trackViewUrl) ?? URL(string: "https://apps.apple.com")!) {
-                        Image(systemName: "arrow.up.right.square")
+                    HStack(spacing: 14) {
+                        if !languageCodes.isEmpty { languageMenu }
+                        Link(destination: URL(string: app.trackViewUrl) ?? URL(string: "https://apps.apple.com")!) {
+                            Image(systemName: "arrow.up.right.square")
+                        }
+                        .accessibilityLabel("Open in App Store")
                     }
-                    .accessibilityLabel("Open in App Store")
                 }
             }
             .fullScreenCover(item: $lightbox) { item in
@@ -274,7 +281,7 @@ struct AppDetailView: View {
             if let genre = displayApp.primaryGenreName { infoRow("Category", genre) }
             if let age = displayApp.contentAdvisoryRating { infoRow("Age Rating", age) }
             if let os = displayApp.minimumOsVersion { infoRow("Requires", "iOS \(os) or later") }
-            if !languageCodes.isEmpty { languageMenu }
+            if !languageNames.isEmpty { languageRow(languageNames) }
             if let updated = formattedDate(displayApp.currentVersionReleaseDate) { infoRow("Updated", updated) }
             if let released = formattedDate(displayApp.releaseDate) { infoRow("Released", released) }
             infoRow("App Store ID", "\(app.trackId)")
@@ -292,41 +299,43 @@ struct AppDetailView: View {
         .overlay(alignment: .bottom) { Divider() }
     }
 
+    /// Top-right toolbar language switch: globe button opening a menu of the
+    /// storefront languages the app declares support for.
     private var languageMenu: some View {
+        Menu {
+            Button { selectLanguage(nil) } label: {
+                HStack {
+                    Text("Default")
+                    Spacer()
+                    if selectedLang == nil { Image(systemName: "checkmark") }
+                }
+            }
+            ForEach(languageCodes, id: \.self) { code in
+                Button { selectLanguage(code) } label: {
+                    HStack {
+                        Text(languageName(code))
+                        Spacer()
+                        if selectedLang == code { Image(systemName: "checkmark") }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                if isLoadingLanguage { ProgressView().controlSize(.small) }
+                Image(systemName: "globe")
+            }
+        }
+        .disabled(isLoadingLanguage || languageCodes.isEmpty)
+        .accessibilityLabel("Language: \(selectedLanguageName)")
+    }
+
+    private func languageRow(_ names: [String]) -> some View {
         HStack(alignment: .top) {
             Text("Languages").font(.subheadline).foregroundStyle(.secondary)
             Spacer(minLength: 16)
-            Menu {
-                Button { selectLanguage(nil) } label: {
-                    HStack {
-                        Text("Default")
-                        Spacer()
-                        if selectedLang == nil { Image(systemName: "checkmark") }
-                    }
-                }
-                ForEach(languageCodes, id: \.self) { code in
-                    Button { selectLanguage(code) } label: {
-                        HStack {
-                            Text(languageName(code))
-                            Spacer()
-                            if selectedLang == code { Image(systemName: "checkmark") }
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    if isLoadingLanguage {
-                        ProgressView().controlSize(.small)
-                    }
-                    Text(selectedLanguageName)
-                        .font(.subheadline)
-                        .multilineTextAlignment(.trailing)
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .disabled(isLoadingLanguage)
+            Text(names.joined(separator: ", "))
+                .font(.subheadline)
+                .multilineTextAlignment(.trailing)
         }
         .padding(.vertical, 7)
         .overlay(alignment: .bottom) { Divider() }
