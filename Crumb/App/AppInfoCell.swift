@@ -9,7 +9,7 @@ public struct AppInfoCell: View {
             VStack(alignment: .leading) {
                 Text(AppInfo.appName)
                     .font(.system(.title3, weight: .semibold))
-                Text("Version \(AppInfo.appVersion) (\(AppInfo.appBuild))")
+                Text(String(format: "Version %@ (%@)".localized, AppInfo.appVersion, AppInfo.appBuild))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

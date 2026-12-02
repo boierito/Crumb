@@ -8,7 +8,7 @@ struct DownloadReadyView: View {
             Form {
                 Section("Download ready") {
                     Text(record.appName).font(.headline)
-                    Text("Version \(record.version)")
+                    Text(String(format: "Version: %@".localized, record.version))
 
                 }
                 Section {

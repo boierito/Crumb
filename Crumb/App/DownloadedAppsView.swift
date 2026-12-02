@@ -154,7 +154,7 @@ struct DownloadedAppsView: View {
                     }
                     Button("Delete",role:.destructive) { requestDeletion(record) }
                 } label: { Image(systemName:"ellipsis").frame(width:44,height:44) }
-                    .accessibilityLabel("Options for \(record.appName)")
+                    .accessibilityLabel(String(format: "Options for %@".localized, record.appName))
             }
             HStack(spacing:12) {
                 Button { device.install(record) } label: { Label("Install",systemImage:"arrow.down.app").frame(maxWidth:.infinity) }
