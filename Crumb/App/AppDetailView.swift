@@ -326,7 +326,7 @@ struct AppDetailView: View {
             }
         }
         .disabled(isLoadingLanguage || languageCodes.isEmpty)
-        .accessibilityLabel("Language: \(selectedLanguageName)")
+        .accessibilityLabel(String(format: "Language: %@".localized, selectedLanguageName))
     }
 
     private func languageRow(_ names: [String]) -> some View {

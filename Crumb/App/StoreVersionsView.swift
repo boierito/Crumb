@@ -119,7 +119,7 @@ struct StoreVersionsView: View {
                             .onDisappear { if selected?.id != id { labels.hide(id) } }
                         }
                     } header: {
-                        Text("\(versions.count) available versions")
+                        Text(String(format: "%@ available versions".localized, "\(versions.count)"))
                     }
 
                 }
@@ -134,8 +134,8 @@ struct StoreVersionsView: View {
                         Section {
                             Text(app?.name ?? "App").font(.headline)
                             if let info = labels.info[choice.id] {
-                                Text("Version: \(info.version)")
-                                if let build = info.build { Text("Build: \(build)") }
+                                Text(String(format: "Version: %@".localized, info.version))
+                                if let build = info.build { Text(String(format: "Build: %@".localized, build)) }
                             } else if let failure = labels.failures[choice.id] { Text(failure).font(.caption) }
                             else { HStack(spacing: 12) { ProgressView(); Text("Checking version…").foregroundStyle(.secondary) } }
 

@@ -76,7 +76,7 @@ struct AppSearchView: View {
                             .onSubmit { if directInput { choose(query) } }
                         if !query.isEmpty {
                             Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                                .buttonStyle(.borderless).accessibilityLabel("Clear search")
+                                .buttonStyle(.borderless).accessibilityLabel("Clear search".localized)
                         }
                     }
                     if directInput {
@@ -85,7 +85,8 @@ struct AppSearchView: View {
                     }
                 } footer: {
                     if appData.catalogCountry != appData.accountCountry {
-                        Text("Browsing \(regionName(appData.catalogCountry)). Apple decides download access for your account (\(appData.accountCountry.uppercased())).")
+                        Text(String(format: "Browsing %@. Apple decides download access for your account (%@).".localized,
+                                    regionName(appData.catalogCountry), appData.accountCountry.uppercased()))
                     }
                 }
                 if isSearching {
@@ -165,7 +166,7 @@ struct AppSearchView: View {
                     Button { showRegion = true } label: {
                         Label(appData.catalogCountry.uppercased(), systemImage: "globe")
                     }
-                    .accessibilityLabel("Catalog region: \(regionName(appData.catalogCountry))")
+                    .accessibilityLabel(String(format: "Catalog region: %@".localized, regionName(appData.catalogCountry)))
                 }
             }
             .sheet(isPresented: $showRegion) { CatalogRegionView() }
