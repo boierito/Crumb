@@ -19,7 +19,7 @@ struct DownloadedAppsView: View {
                     Section {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack(alignment: .top, spacing: 12) {
-                                Image(systemName: "arrow.down.app").font(.title2).foregroundStyle(.tint)
+                                CrumbGlyph(symbol: "arrow.down.app")
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(appData.activeDownloadName.isEmpty ? "Downloading app" : appData.activeDownloadName)
                                         .font(.headline)
@@ -44,6 +44,8 @@ struct DownloadedAppsView: View {
                             }
                         }
                         .padding(.vertical, 8)
+                    } header: {
+                        Text("In progress".localized)
                     }
                 }
 
@@ -63,15 +65,30 @@ struct DownloadedAppsView: View {
                         if let progress = device.progress { ProgressView(value:progress) }
                     }
                 }
-                Section("Encrypted") {
-                    let records = appData.completedDownloads.filter { !$0.isDecrypted }
-                    if records.isEmpty { Text("No encrypted apps").foregroundStyle(.secondary) }
-                    ForEach(records) { record in downloadRow(record) }
-                }
-                Section("Decrypted") {
-                    let records = appData.completedDownloads.filter { $0.isDecrypted }
-                    if records.isEmpty { Text("No decrypted apps").foregroundStyle(.secondary) }
-                    ForEach(records) { record in downloadRow(record) }
+                if appData.completedDownloads.isEmpty {
+                    if !appData.isDowngrading && device.activeRecord == nil {
+                        Section {
+                            CrumbIdentityRow(title: "No downloads yet".localized, detail: "Completed downloads appear here.".localized, symbol: "arrow.down.circle")
+                            if embedded {
+                                Button { appData.selectedTab = .search } label: {
+                                    Label("Go to search".localized, systemImage: "magnifyingglass")
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    let originals = appData.completedDownloads.filter { !$0.isDecrypted }
+                    let processed = appData.completedDownloads.filter { $0.isDecrypted }
+                    if !originals.isEmpty {
+                        Section("Encrypted".localized) {
+                            ForEach(originals) { record in downloadRow(record) }
+                        }
+                    }
+                    if !processed.isEmpty {
+                        Section("Decrypted".localized) {
+                            ForEach(processed) { record in downloadRow(record) }
+                        }
+                    }
                 }
                 if !appData.completedDownloads.isEmpty || appData.downloadedIPAURL != nil {
                     Section {
@@ -80,10 +97,8 @@ struct DownloadedAppsView: View {
                     }
                 }
             }
-            .navigationTitle("Downloads")
-            .navigationBarTitleDisplayMode(.inline)
-            .listStyle(.insetGrouped)
-             .toolbar {
+            .crumbScreen("Downloads".localized, largeTitle: embedded)
+            .toolbar {
                 if !embedded { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             }
 

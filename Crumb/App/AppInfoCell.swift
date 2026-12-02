@@ -5,14 +5,18 @@ public struct AppInfoCell: View {
     public init() {}
     public var body: some View {
         HStack(spacing: 14) {
-            LocalAppIconCell()
-            VStack(alignment: .leading) {
+            LocalAppIconCell().accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(AppInfo.appName)
                     .font(.system(.title3, weight: .semibold))
-                Text("Version \(AppInfo.appVersion) (\(AppInfo.appBuild))")
+                Text(String.localizedStringWithFormat("Version %@".localized, "\(AppInfo.appVersion) (\(AppInfo.appBuild))"))
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }
 

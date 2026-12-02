@@ -5,11 +5,13 @@ struct DownloadReadyView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Download ready") {
-                    Text(record.appName).font(.headline)
-                    Text("Version \(record.version)")
-
+            List {
+                Section {
+                    CrumbIdentityRow(
+                        title: record.appName,
+                        detail: String.localizedStringWithFormat("Version %@".localized, record.version),
+                        symbol: "checkmark.circle.fill"
+                    )
                 }
                 Section {
                     Button { dismiss(); DeviceWorkflow.shared.install(record) } label: { Label("Install now", systemImage: "arrow.down.app") }
@@ -21,8 +23,7 @@ struct DownloadReadyView: View {
                     }
                 }
             }
-            .navigationTitle("Download complete")
-            .navigationBarTitleDisplayMode(.inline)
+            .crumbScreen("Download complete".localized)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } } }
 
         }

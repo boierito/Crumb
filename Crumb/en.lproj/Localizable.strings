@@ -183,3 +183,31 @@
 "Shared Keychain" = "Shared Keychain";
 "Push notifications" = "Push notifications";
 "Associated domains" = "Associated domains";
+
+/* Search */
+"App name, link, ID or bundle ID" = "App name, link, ID or bundle ID";
+"Clear search" = "Clear search";
+"Catalog region: %@" = "Catalog region: %@";
+"Search results" = "Search results";
+"Versions" = "Versions";
+"Search" = "Search";
+
+/* App-wide interface */
+"Account" = "Account";
+"Account region" = "Account region";
+"Signed in" = "Signed in";
+"Apple account" = "Apple account";
+"Sign in to your account" = "Sign in to your account";
+"Close" = "Close";
+"Catalog region" = "Catalog region";
+"In progress" = "In progress";
+"No downloads yet" = "No downloads yet";
+"Completed downloads appear here." = "Completed downloads appear here.";
+"Go to search" = "Go to search";
+"Favourites" = "Favourites";
+"No Favourites Yet" = "No Favourites Yet";
+"No Favourites Description" = "No Favourites Description";
+"Storage" = "Storage";
+"Latest" = "Latest";
+"Version %@" = "Version %@";
+"Download" = "Download";

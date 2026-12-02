@@ -10,13 +10,13 @@ struct ContentView: View {
     var body: some View {
         TabView(selection: $appData.selectedTab) {
             AppSearchView(embedded: true)
-                .tabItem { Label("Search", systemImage: "magnifyingglass") }.tag(AppTab.search)
+                .tabItem { Label("Search".localized, systemImage: "magnifyingglass") }.tag(AppTab.search)
             DownloadedAppsView(embedded: true)
-                .tabItem { Label("Downloads", systemImage: "square.and.arrow.down") }.tag(AppTab.downloads)
+                .tabItem { Label("Downloads".localized, systemImage: "square.and.arrow.down") }.tag(AppTab.downloads)
             FavouritesView(embedded: true)
                 .tabItem { Label("Favourites".localized, systemImage: "star") }.tag(AppTab.favourites)
             account
-                .tabItem { Label("Account", systemImage: "person.crop.circle") }.tag(AppTab.account)
+                .tabItem { Label("Account".localized, systemImage: "person.crop.circle") }.tag(AppTab.account)
             SettingsView(embedded: true)
                 .tabItem { Label("Settings".localized, systemImage: "gearshape") }.tag(AppTab.settings)
         }
@@ -46,9 +46,13 @@ struct ContentView: View {
         NavigationStack {
             List {
                 if appData.isAuthenticated {
-                    Section("Signed in") {
-                        Label(appData.appleId, systemImage: "person.crop.circle")
-                        LabeledContent("Account region", value: appData.accountCountry.uppercased())
+                    Section {
+                        CrumbIdentityRow(title: "Signed in".localized, detail: appData.appleId, symbol: "person.crop.circle.fill")
+                        LabeledContent {
+                            Text(appData.accountCountry.uppercased()).monospaced()
+                        } label: {
+                            Label("Account region".localized, systemImage: "globe")
+                        }
                     }
                     Section {
                         Button("Sign out", role: .destructive) { confirmLogout = true }
@@ -61,8 +65,7 @@ struct ContentView: View {
                     Section { NavigationButtons() }
                 }
             }
-            .navigationTitle("Apple account")
-            .navigationBarTitleDisplayMode(.inline)
+            .crumbScreen("Account".localized, largeTitle: true)
             .alert("Sign out of Apple account?", isPresented: $confirmLogout) {
                 Button("Sign out", role: .destructive) {
                     appData.openVersionsAfterLogin = false
@@ -77,7 +80,8 @@ struct ContentView: View {
 
     private var LoginSection: some View {
         Group {
-            Section(header: HeaderLabel(text: "Login".localized, icon: "icloud"), footer: Text("Sign in to choose and download App Store versions.")) {
+            Section {
+                CrumbIdentityRow(title: "Apple account".localized, detail: "Sign in to your account".localized, symbol: "person.crop.circle")
                 VStack {
                     TextField("Apple ID".localized, text: $appData.appleId)
                         .modifier(TextFieldBackground())
@@ -128,6 +132,8 @@ struct ContentView: View {
                 if !appData.authenticationError.isEmpty {
                     Text(appData.authenticationError).font(.subheadline).foregroundStyle(.red).textSelection(.enabled)
                 }
+            } footer: {
+                Text("Sign in to choose and download App Store versions.")
             }
             if appData.hasSent2FACode {
                 Section {
@@ -159,6 +165,47 @@ struct ContentView: View {
         }
     }
     
+}
+
+extension View {
+    func crumbScreen(_ title: String, largeTitle: Bool = false) -> some View {
+        listStyle(.insetGrouped)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(largeTitle ? .large : .inline)
+    }
+}
+
+struct CrumbGlyph: View {
+    let symbol: String
+    var size: CGFloat = 42
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.43, weight: .medium))
+            .foregroundStyle(Color.accentColor)
+            .frame(width: size, height: size)
+            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: size * 0.26))
+            .accessibilityHidden(true)
+    }
+}
+
+struct CrumbIdentityRow: View {
+    let title: String
+    let detail: String
+    let symbol: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            CrumbGlyph(symbol: symbol, size: 46)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
 }
 
 

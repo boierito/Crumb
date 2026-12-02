@@ -66,13 +66,15 @@ struct StoreVersionsView: View {
                 if let app {
                     Section {
                         HStack(spacing: 12) {
+                            CrumbGlyph(symbol: "square.stack", size: 46)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(app.name).font(.headline)
-                                Text(app.bundleID).font(.caption).foregroundStyle(.secondary)
+                                Text(app.name).font(.title3.weight(.semibold))
+                                Text(app.bundleID).font(.caption.monospaced()).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Button { toggleFavourite(app) } label: {
                                 Image(systemName: appData.favourites.contains { $0.bundleId == app.bundleID } ? "star.fill" : "star")
+                                    .frame(minWidth: 44, minHeight: 44)
                             }
                             .buttonStyle(.borderless)
                             .accessibilityLabel(appData.favourites.contains { $0.bundleId == app.bundleID } ? "Remove from favourites" : "Add to favourites")
@@ -100,13 +102,15 @@ struct StoreVersionsView: View {
                                 HStack(spacing: 12) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(labels.info[id]?.version ?? (id == latest ? "Latest version" : "Older version").localized)
-                                            .foregroundStyle(.primary)
-                                        if id == latest {
-                                            Text("Latest").font(.caption).foregroundStyle(.secondary)
-
-                                        }
+                                            .font(.body.weight(.medium)).foregroundStyle(.primary)
                                     }
                                     Spacer(minLength: 8)
+                                    if id == latest {
+                                        Text("Latest".localized).font(.caption.weight(.medium))
+                                            .padding(.horizontal, 8).padding(.vertical, 4)
+                                            .foregroundStyle(Color.accentColor)
+                                            .background(Color.accentColor.opacity(0.12), in: Capsule())
+                                    }
                                     if labels.active == id { ProgressView() }
                                     Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                                 }
@@ -124,15 +128,13 @@ struct StoreVersionsView: View {
 
                 }
             }
-            .navigationTitle("Choose version")
-            .navigationBarTitleDisplayMode(.inline)
-            .listStyle(.insetGrouped)
+            .crumbScreen("Choose version".localized)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { labels.stop(); dismiss() } } }
             .sheet(item: $selected) { choice in
                 NavigationStack {
                     Form {
                         Section {
-                            Text(app?.name ?? "App").font(.headline)
+                            Text(app?.name ?? "App").font(.title3.weight(.semibold))
                             if let info = labels.info[choice.id] {
                                 Text("Version: \(info.version)")
                                 if let build = info.build { Text("Build: \(build)") }
@@ -153,8 +155,7 @@ struct StoreVersionsView: View {
                         }
 
                     }
-                    .navigationTitle("Download")
-                    .navigationBarTitleDisplayMode(.inline)
+                    .crumbScreen("Download".localized)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { selected = nil } } }
                 }
                 .presentationDetents([.large])

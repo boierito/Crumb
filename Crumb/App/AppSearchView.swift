@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import PartyUI
 import MapleSAP
 
@@ -19,6 +20,7 @@ struct ITunesApp: Codable, Identifiable {
 struct AppSearchView: View {
     var embedded = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject var appData: AppData
     @State private var query = ""
     @State private var results: [ITunesApp] = []
@@ -37,16 +39,46 @@ struct AppSearchView: View {
             List {
                 Section {
                     HStack {
-                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        TextField("App name, link, ID or bundle ID", text: $query)
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                        TextField("App name, link, ID or bundle ID".localized, text: $query)
                             .autocorrectionDisabled().textInputAutocapitalization(.never)
                             .submitLabel(directInput ? .go : .search)
                             .onSubmit { if directInput { choose(query) } }
                         if !query.isEmpty {
-                            Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                                .buttonStyle(.borderless).accessibilityLabel("Clear search")
+                            Button { query = "" } label: {
+                                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.borderless).accessibilityLabel("Clear search".localized)
                         }
                     }
+                    .padding(.leading, 15)
+                    .padding(.trailing, query.isEmpty ? 15 : 3)
+                    .frame(minHeight: 48)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+                    .overlay { Capsule().strokeBorder(Color(uiColor: .separator).opacity(0.4)) }
+                    .listRowInsets(EdgeInsets(top: 3, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+
+                    Button { showRegion = true } label: {
+                        HStack(spacing: 5) {
+                            Label(regionName(appData.catalogCountry), systemImage: "globe")
+                            Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String.localizedStringWithFormat("Catalog region: %@".localized, regionName(appData.catalogCountry)))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                     if directInput {
                         Button { choose(query) } label: { Label("Choose version", systemImage: "arrow.down.app") }
                             .disabled(appData.isDowngrading || appData.storeRequestCount > 0)
@@ -71,29 +103,45 @@ struct AppSearchView: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                     }.padding(.vertical, 8)
                 }
-                ForEach(results) { app in
-                    Button { choose(app.trackViewUrl) } label: {
-                        HStack(spacing: 12) {
-                            AsyncImage(url: URL(string: app.artworkUrl100)) { image in
-                                image.resizable().aspectRatio(contentMode: .fit)
-                            } placeholder: { Image(systemName: "app").foregroundStyle(.secondary) }
-                            .frame(width: 50, height: 50).clipShape(RoundedRectangle(cornerRadius: 10))
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(app.trackName).font(.headline).foregroundStyle(.primary)
-                                Text(app.artistName).font(.subheadline).foregroundStyle(.secondary)
-                                if let genre = app.primaryGenreName { Text(genre).font(.caption).foregroundStyle(.secondary) }
+                if !results.isEmpty {
+                    Section("Search results".localized) {
+                        ForEach(results) { app in
+                            Button { choose(app.trackViewUrl) } label: {
+                                HStack(spacing: 12) {
+                                    AsyncImage(url: URL(string: app.artworkUrl100)) { image in
+                                        image.resizable().aspectRatio(contentMode: .fit)
+                                    } placeholder: { Image(systemName: "app").foregroundStyle(.secondary) }
+                                    .frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .accessibilityHidden(true)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(app.trackName).font(.headline).foregroundStyle(.primary)
+                                        Text(app.artistName).font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 8)
+                                    if dynamicTypeSize.isAccessibilitySize {
+                                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                                            .accessibilityHidden(true)
+                                    } else {
+                                        Text("Versions".localized)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(Color.accentColor)
+                                            .padding(.horizontal, 11)
+                                            .padding(.vertical, 6)
+                                            .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
+                                            .accessibilityHidden(true)
+                                    }
+                                }
+                                .padding(.vertical, 8)
+                                .padding(.horizontal, 16)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                             }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Choose version".localized)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                            .disabled(appData.isDowngrading || appData.storeRequestCount > 0)
                         }
-                        .padding(.vertical, 8)
-                        .padding(.horizontal, 16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                    .disabled(appData.isDowngrading || appData.storeRequestCount > 0)
                 }
                 if appData.isDowngrading {
                     Section {
@@ -103,16 +151,9 @@ struct AppSearchView: View {
                     }
                 }
             }
-            .navigationTitle("Search")
-            .navigationBarTitleDisplayMode(.inline)
+            .crumbScreen("Search".localized, largeTitle: embedded)
             .toolbar {
                 if !embedded { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showRegion = true } label: {
-                        Label(appData.catalogCountry.uppercased(), systemImage: "globe")
-                    }
-                    .accessibilityLabel("Catalog region: \(regionName(appData.catalogCountry))")
-                }
             }
             .sheet(isPresented: $showRegion) { CatalogRegionView() }
             .onChange(of: query) { _ in triggerSearch() }
@@ -180,7 +221,7 @@ private struct CatalogRegionView: View {
                 }
             }
             .searchable(text: $query, prompt: "Country or region")
-            .navigationTitle("Catalog region").navigationBarTitleDisplayMode(.inline)
+            .crumbScreen("Catalog region".localized)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
     }

@@ -20,6 +20,39 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section(header: HeaderLabel(text: "Language".localized, icon: "globe"), footer:
+                    Button(action: {
+                        openURL(URL(string: "https://poeditor.com/join/project/Ofr2qvyudt")!)
+                    }) {
+                        Text("Translation Thank You".localized)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                ) {
+                    Picker("Language".localized, selection: $localizationManager.currentLanguage) {
+                        ForEach(Language.allCases) { language in
+                            Text(language.displayName).tag(language)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                }
+
+                Section(header: HeaderLabel(text: "Storage".localized, icon: "internaldrive")) {
+                    Toggle(isOn: $autoCleanApp) {
+                        Text("Auto-Clean App".localized)
+                        Text("Auto-Clean Description".localized)
+                    }
+                }
+
+                Section { NavigationLink("Decrypter") { DeviceSetupView() } }
+
+                #if DEBUG
+                Section(header: HeaderLabel(text: "Diagnostics", icon: "ant")) {
+                    NavigationLink("Debug console") { CrumbDebugConsole() }
+                }
+                #endif
+
                 Section(header: HeaderLabel(text: "About".localized, icon: "info.circle")) {
                     VStack(alignment: .leading, spacing: 10) {
                         AppInfoCell()
@@ -42,40 +75,7 @@ struct SettingsView: View {
 
                     }
                 }
-                
-                Section(header: HeaderLabel(text: "Settings".localized, icon: "gearshape")) {
-                    Toggle(isOn: $autoCleanApp) {
-                        Text("Auto-Clean App".localized)
-                        Text("Auto-Clean Description".localized)
-                    }
-                }
-                
-                Section { NavigationLink("Decrypter") { DeviceSetupView() } }
 
-                #if DEBUG
-                Section(header: HeaderLabel(text: "Diagnostics", icon: "ant")) {
-                    NavigationLink("Debug console") { CrumbDebugConsole() }
-                }
-                #endif
-
-                Section(header: HeaderLabel(text: "Language".localized, icon: "globe"), footer:
-                    Button(action: {
-                        openURL(URL(string: "https://poeditor.com/join/project/Ofr2qvyudt")!)
-                    }) {
-                        Text("Translation Thank You".localized)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .buttonStyle(.plain)
-                ) {
-                    Picker("Language".localized, selection: $localizationManager.currentLanguage) {
-                        ForEach(Language.allCases) { language in
-                            Text(language.displayName).tag(language)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                }
-                
                 Section(header: HeaderLabel(text: "Credits".localized, icon: "star")) {
                     LinkCreditCell(image: Image("mineek"), name: "mineek", description: "Original creator of MuffinStore Jailed.".localized, url: "https://github.com/mineek")
                     LinkCreditCell(image: Image("lunginspector"), name: "lunginspector", description: "Original creator of PancakeStore.".localized, url: "https://github.com/lunginspector")
@@ -86,7 +86,7 @@ struct SettingsView: View {
                     LinkCreditCell(image: Image(systemName: "cpu"), name: "iPadN / mengangs", description: "FairPlayCore, App Groups, WebKit/WASM SAP runtime and Apple Store device-proof integration (GPL-2.0-or-later).", url: "https://github.com/mengangs/ipadn")
                 }
             }
-            .navigationTitle("Settings".localized)
+            .crumbScreen("Settings".localized, largeTitle: embedded)
             .toolbar {
                 if !embedded { ToolbarItem(placement: .topBarTrailing) {
                     Button(action: {

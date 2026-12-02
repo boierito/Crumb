@@ -9,14 +9,13 @@ struct FavouritesView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section(header: HeaderLabel(text: "Favourites".localized, icon: "star.fill")) {
+                Section {
                     if appData.favourites.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("No Favourites Yet".localized)
-                                .font(.headline)
-                            Text("No Favourites Description".localized)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                        CrumbIdentityRow(title: "No Favourites Yet".localized, detail: "No Favourites Description".localized, symbol: "star")
+                        if embedded {
+                            Button { appData.selectedTab = .search } label: {
+                                Label("Go to search".localized, systemImage: "magnifyingglass")
+                            }
                         }
                     } else {
                         ForEach(appData.favourites) { favourite in
@@ -28,23 +27,27 @@ struct FavouritesView: View {
                             .buttonStyle(.plain)
                         }
                         .onDelete { indexSet in
-                            for index in indexSet {
-                                let favourite = appData.favourites[index]
+                            let snapshot = appData.favourites
+                            let selected = indexSet.compactMap { index in
+                                snapshot.indices.contains(index) ? snapshot[index] : nil
+                            }
+                            for favourite in selected {
                                 appData.favourites = FavouritesStore.remove(favourite)
                             }
                         }
                     }
                 }
             }
-            .navigationTitle("Favourites".localized)
+            .crumbScreen("Favourites".localized, largeTitle: embedded)
             .toolbar {
-                if !embedded { ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: {
-                        dismiss()
-                    }) {
-                        Image(systemName: "xmark")
+                if !embedded {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close".localized) { dismiss() }
                     }
-                } }
+                }
+                if !appData.favourites.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) { EditButton() }
+                }
             }
         }
     }
@@ -63,14 +66,12 @@ struct FavouriteAppCell: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
-                Image(systemName: "star.fill")
-                    .frame(width: 22, height: 22, alignment: .center)
-                    .foregroundStyle(.mint)
+                CrumbGlyph(symbol: "star.fill")
                 VStack(alignment: .leading, spacing: 4) {
                     Text(favourite.appName)
                         .font(.headline)
                     Text(favourite.bundleId)
-                        .font(.subheadline)
+                        .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                     Text(Self.dateFormatter.string(from: favourite.dateAdded))
                         .font(.caption)
@@ -79,6 +80,7 @@ struct FavouriteAppCell: View {
                 Spacer()
                 Image(systemName: "chevron.right")
                     .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.vertical, 4)
