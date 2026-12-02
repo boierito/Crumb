@@ -169,7 +169,7 @@ struct AppSearchView: View {
                 }
             }
             .sheet(isPresented: $showRegion) { CatalogRegionView() }
-            .sheet(item: $selectedApp) { app in
+            .fullScreenCover(item: $selectedApp) { app in
                 AppDetailView(app: app) { url in
                     selectedApp = nil
                     choose(url)

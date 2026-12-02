@@ -23,6 +23,18 @@ struct AppDetailView: View {
         guard let price = app.formattedPrice, !price.isEmpty else { return "Free" }
         return price
     }
+    /// Localized names for the ISO 639-1 language codes the app declares
+    /// support for; duplicates (e.g. "ZH" listed twice) are removed.
+    private var languageNames: [String] {
+        guard let codes = app.languageCodesISO2A else { return [] }
+        var seen = Set<String>()
+        return codes.compactMap { code in
+            let key = code.uppercased()
+            guard !seen.contains(key) else { return nil }
+            seen.insert(key)
+            return Locale.current.localizedString(forLanguageCode: code.lowercased()) ?? code
+        }
+    }
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -205,9 +217,7 @@ struct AppDetailView: View {
             if let genre = app.primaryGenreName { infoRow("Category", genre) }
             if let age = app.contentAdvisoryRating { infoRow("Age Rating", age) }
             if let os = app.minimumOsVersion { infoRow("Requires", "iOS \(os) or later") }
-            if let languages = app.languageCodesISO2A, !languages.isEmpty {
-                infoRow("Languages", "\(languages.count)")
-            }
+            if !languageNames.isEmpty { languageRow(languageNames) }
             if let updated = formattedDate(app.currentVersionReleaseDate) { infoRow("Updated", updated) }
             if let released = formattedDate(app.releaseDate) { infoRow("Released", released) }
             infoRow("App Store ID", "\(app.trackId)")
@@ -220,6 +230,18 @@ struct AppDetailView: View {
             Text(title).font(.subheadline).foregroundStyle(.secondary)
             Spacer(minLength: 16)
             Text(value).font(.subheadline).multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, 7)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    private func languageRow(_ names: [String]) -> some View {
+        HStack(alignment: .top) {
+            Text("Languages").font(.subheadline).foregroundStyle(.secondary)
+            Spacer(minLength: 16)
+            Text(names.joined(separator: ", "))
+                .font(.subheadline)
+                .multilineTextAlignment(.trailing)
         }
         .padding(.vertical, 7)
         .overlay(alignment: .bottom) { Divider() }
