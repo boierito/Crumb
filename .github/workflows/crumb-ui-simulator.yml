@@ -1,0 +1,25 @@
+name: Crumb UI simulator preview
+
+on:
+  push:
+    branches: [preview/native-ui-simulator]
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: macos-15
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and render isolated SwiftUI preview
+        shell: bash
+        run: bash previews/native-ui/render.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crumb-native-swiftui-screenshots
+          path: preview-screenshots/*.png
+          if-no-files-found: error
