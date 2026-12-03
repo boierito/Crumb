@@ -1,0 +1,22 @@
+name: Crumb three-tab iOS preview
+on:
+  push:
+    branches: [preview/three-tab-navigation]
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: macos-15
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and capture the isolated SwiftUI app
+        shell: bash
+        run: bash previews/three-tab/render.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crumb-three-tab-simulator
+          path: preview-screenshots/*.png
+          if-no-files-found: error
